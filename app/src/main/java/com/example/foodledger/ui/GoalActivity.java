@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.foodledger.R;
+import com.example.foodledger.model.UserSettings;
 
 import java.time.LocalTime;
 
@@ -65,6 +66,15 @@ public class GoalActivity extends AppCompatActivity {
                 boolean trackFat = fatEnabled.isChecked();
                 boolean reminderEnabled = reminderSwitch.isChecked();
 
+                UserSettings settings = new UserSettings(
+                        trackKcal ? kcalGoal : null,
+                        trackProtein ? proteinGoal : null,
+                        trackCarb ? carbGoal : null,
+                        trackFat ? fatGoal : null,
+                        reminderEnabled,
+                        reminderTime
+                );
+
             } catch (NumberFormatException e) {
                 return;
             }
@@ -109,6 +119,16 @@ public class GoalActivity extends AppCompatActivity {
         }
     }
 
+    private void showGoalInput(CheckBox enable, EditText input, Double value) {
+        if (value != null) {
+            enable.setChecked(true);
+            input.setText(String.valueOf(value));
+        } else {
+            enable.setChecked(false);
+            input.setText("");
+        }
+    }
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -121,6 +141,17 @@ public class GoalActivity extends AppCompatActivity {
         setGoalInputEnabled();
 
         timeButton.setEnabled(reminderSwitch.isChecked());
+    }
+
+    public void showSettings(UserSettings settings) {
+        showGoalInput(kcalEnabled, kcalInput, settings.getCaloriesKcal());
+        showGoalInput(proteinEnabled, proteinInput, settings.getProteinG());
+        showGoalInput(carbEnable, carbInput, settings.getCarbsG());
+        showGoalInput(fatEnabled, fatInput, settings.getFatG());
+
+        reminderSwitch.setChecked(settings.isReminderEnabled());
+        reminderTime = settings.getReminderTime();
+        timeButton.setText(reminderTime.toString());
     }
 
     public void showError(String message) {
