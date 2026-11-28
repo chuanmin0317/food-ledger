@@ -1,20 +1,26 @@
 package com.example.foodledger.ui;
 
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.Switch;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.foodledger.R;
 
+import java.time.LocalTime;
+
 public class GoalActivity extends AppCompatActivity {
     private EditText kcalInput, proteinInput, fatInput, carbInput;
     private CheckBox kcalEnabled, proteinEnabled, fatEnabled, carbEnable;
-    private Button saveGoals;
+    private Button saveGoals, timeButton;
+    private Switch reminderSwitch;
+    private LocalTime reminderTime = LocalTime.of(20, 0); // Default reminder time is 20:00
     private void bindView() {
         kcalInput = findViewById(R.id.fl_goal_kcal);
         kcalEnabled = findViewById(R.id.fl_goal_kcal_enabled);
@@ -25,6 +31,8 @@ public class GoalActivity extends AppCompatActivity {
         fatInput = findViewById(R.id.fl_goal_f);
         fatEnabled = findViewById(R.id.fl_goal_f_enabled);
         saveGoals = findViewById(R.id.fl_save_goals);
+        timeButton = findViewById(R.id.fl_time);
+        reminderSwitch = findViewById(R.id.fl_reminder);
     }
 
     private void setupListener() {
@@ -51,14 +59,33 @@ public class GoalActivity extends AppCompatActivity {
                 Double carbGoal = readGoalInput(carbEnable, carbInput);
                 Double fatGoal = readGoalInput(fatEnabled, fatInput);
 
-                // logcat
-                android.util.Log.d("GoalActivity", "Kcal Goal: " + kcalGoal);
-                android.util.Log.d("GoalActivity", "Protein Goal: " + proteinGoal);
-                android.util.Log.d("GoalActivity", "Carb Goal: " + carbGoal);
-                android.util.Log.d("GoalActivity", "Fat Goal: " + fatGoal);
+                boolean trackKcal = kcalEnabled.isChecked();
+                boolean trackProtein = proteinEnabled.isChecked();
+                boolean trackCarb = carbEnable.isChecked();
+                boolean trackFat = fatEnabled.isChecked();
+                boolean reminderEnabled = reminderSwitch.isChecked();
+
             } catch (NumberFormatException e) {
                 return;
             }
+        });
+
+        reminderSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            timeButton.setEnabled(isChecked);
+        });
+
+        timeButton.setOnClickListener(v -> {
+            TimePickerDialog timePickerDialog = new TimePickerDialog(
+                    this,
+                    (view, hourOfDay, minute) -> {
+                        reminderTime = LocalTime.of(hourOfDay, minute);
+                        timeButton.setText(reminderTime.toString());
+                    },
+                    reminderTime.getHour(),
+                    reminderTime.getMinute(),
+                    true
+            );
+            timePickerDialog.show();
         });
     }
 
@@ -93,6 +120,7 @@ public class GoalActivity extends AppCompatActivity {
 
         setGoalInputEnabled();
 
+        timeButton.setEnabled(reminderSwitch.isChecked());
     }
 
     public void showError(String message) {
