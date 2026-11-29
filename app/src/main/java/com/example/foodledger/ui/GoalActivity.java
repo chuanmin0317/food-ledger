@@ -12,11 +12,12 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.foodledger.R;
+import com.example.foodledger.contract.GoalView;
 import com.example.foodledger.model.UserSettings;
 
 import java.time.LocalTime;
 
-public class GoalActivity extends AppCompatActivity {
+public class GoalActivity extends AppCompatActivity implements GoalView {
     private EditText kcalInput, proteinInput, fatInput, carbInput;
     private CheckBox kcalEnabled, proteinEnabled, fatEnabled, carbEnable;
     private Button saveGoals, timeButton;
@@ -162,4 +163,8 @@ public class GoalActivity extends AppCompatActivity {
                 .show();
     }
 
+    public void showSaved() {
+        setResult(RESULT_OK);
+        finish();
+    }
 }
