@@ -1,4 +1,4 @@
-package com.example.foodledger.model.repository;
+package com.example.foodledger.repository;
 
 import androidx.annotation.Nullable;
 

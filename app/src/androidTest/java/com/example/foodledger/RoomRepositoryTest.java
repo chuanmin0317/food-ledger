@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+
 import androidx.room.Room;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -18,8 +20,8 @@ import com.example.foodledger.model.entity.Nutrition;
 import com.example.foodledger.model.entity.NutritionGoal;
 import com.example.foodledger.model.entity.ReminderSettings;
 import com.example.foodledger.model.entity.UserSettings;
-import com.example.foodledger.model.repository.RoomMealRepository;
-import com.example.foodledger.model.repository.RoomSettingsRepository;
+import com.example.foodledger.repository.RoomMealRepository;
+import com.example.foodledger.repository.RoomSettingsRepository;
 
 import org.junit.After;
 import org.junit.Before;
@@ -30,8 +32,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.UUID;
 
-/** 用記憶體資料庫驗證餐點和設定的讀寫。 */
+/** 用記憶體與檔案資料庫驗證 Repository 的讀寫。 */
 @RunWith(AndroidJUnit4.class)
 public class RoomRepositoryTest {
     private AppDatabase database;
@@ -77,6 +80,48 @@ public class RoomRepositoryTest {
         meals.delete("lunch");
         assertNull(meals.findById("lunch"));
         assertTrue(database.mealDao().findItems("lunch").isEmpty());
+    }
+
+    @Test
+    public void mealAndItemsSurviveDatabaseCloseAndReopen() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        // 使用獨立的測試檔案，避免影響 App 的正式紀錄。
+        String databaseName = "food-ledger-test-" + UUID.randomUUID() + ".db";
+        LocalDateTime lunch = LocalDateTime.of(2026, 11, 25, 12, 30);
+        FoodItem rice = new FoodItem("rice", "白飯", "每碗", 0.5,
+                new Nutrition(300, 6, 65, 1), NutritionSource.MANUAL);
+        FoodItem chicken = new FoodItem("chicken", "雞腿", "每份", 1,
+                new Nutrition(200, 24, 0, 10), NutritionSource.MANUAL);
+
+        try {
+            AppDatabase diskDatabase = Room.databaseBuilder(
+                    context, AppDatabase.class, databaseName).build();
+            try {
+                RoomMealRepository meals = new RoomMealRepository(diskDatabase);
+                meals.save(new Meal("lunch", lunch, MealType.LUNCH, 110,
+                        Arrays.asList(rice, chicken)));
+            } finally {
+                diskDatabase.close();
+            }
+
+            assertTrue(context.getDatabasePath(databaseName).isFile());
+            AppDatabase reopened = Room.databaseBuilder(
+                    context, AppDatabase.class, databaseName).build();
+            try {
+                RoomMealRepository meals = new RoomMealRepository(reopened);
+                Meal saved = java.util.Objects.requireNonNull(meals.findById("lunch"));
+                assertEquals(lunch, saved.getEatenAt());
+                assertEquals(110, saved.getTotalCostMinor());
+                assertEquals(2, saved.getItems().size());
+                assertEquals("rice", saved.getItems().get(0).getId());
+                assertEquals(0.5, saved.getItems().get(0).getConsumedUnits(), 0);
+                assertEquals("chicken", saved.getItems().get(1).getId());
+            } finally {
+                reopened.close();
+            }
+        } finally {
+            context.deleteDatabase(databaseName);
+        }
     }
 
     @Test

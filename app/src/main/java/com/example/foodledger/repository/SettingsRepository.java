@@ -1,4 +1,4 @@
-package com.example.foodledger.model.repository;
+package com.example.foodledger.repository;
 
 import com.example.foodledger.model.entity.UserSettings;
 
