@@ -14,13 +14,14 @@ import android.app.DatePickerDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.foodledger.R;
+import com.example.foodledger.contract.MealView;
 import com.example.foodledger.model.FoodItemDraft;
 import com.example.foodledger.model.MealDraft;
 import com.example.foodledger.model.MealType;
 
 import java.time.LocalDate;
 
-public class MealActivity extends AppCompatActivity {
+public class MealActivity extends AppCompatActivity implements MealView {
     private EditText nameInput, mealUnit, mealServings;
     private Button mealDateButton;
     private LocalDate selectedDate;
