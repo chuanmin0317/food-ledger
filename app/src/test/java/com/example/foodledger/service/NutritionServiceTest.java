@@ -265,4 +265,198 @@ public class NutritionServiceTest {
 
         assertTrue(errors.contains("至少需要新增一項食物"));
     }
+
+    // 建立加總時會發生溢位的餐點
+    private MealDraft createOverflowMeal() {
+
+        MealDraft meal = createValidMeal();
+        meal.getItems().clear();
+
+        FoodItemDraft first = createValidFoodItem();
+        first.setConsumedUnits(1.0);
+        first.setCaloriesKcal(Double.MAX_VALUE);
+
+        FoodItemDraft second = createValidFoodItem();
+        second.setConsumedUnits(1.0);
+        second.setCaloriesKcal(Double.MAX_VALUE);
+
+        meal.getItems().add(first);
+        meal.getItems().add(second);
+
+        return meal;
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNullFoodItem() {
+        service.calculateItemCalories(null);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNullMeal() {
+        service.calculateMealCalories(null);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testMealContainsNullItem() {
+
+        MealDraft meal = createValidMeal();
+        meal.getItems().add(null);
+
+        service.calculateMealCalories(meal);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNegativeCaloriesCalculation() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setCaloriesKcal(-120.0);
+
+        service.calculateItemCalories(item);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNegativeConsumedUnits() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setConsumedUnits(-2.0);
+
+        service.calculateItemCalories(item);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNaNNutritionValue() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setProteinG(Double.NaN);
+
+        service.calculateItemProtein(item);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testPositiveInfinity() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setFatG(Double.POSITIVE_INFINITY);
+
+        service.calculateItemFat(item);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testNegativeInfinity() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setConsumedUnits(Double.NEGATIVE_INFINITY);
+
+        service.calculateItemCarbs(item);
+    }
+
+    @Test
+    public void testZeroUnitsCalculation() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setConsumedUnits(0.0);
+
+        assertEquals(0.0,
+                service.calculateItemCalories(item), 0.001);
+
+        assertEquals(0.0,
+                service.calculateItemProtein(item), 0.001);
+
+        assertEquals(0.0,
+                service.calculateItemFat(item), 0.001);
+
+        assertEquals(0.0,
+                service.calculateItemCarbs(item), 0.001);
+    }
+
+    @Test(expected = ArithmeticException.class)
+    public void testMultiplicationOverflow() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setCaloriesKcal(Double.MAX_VALUE);
+        item.setConsumedUnits(2.0);
+
+        service.calculateItemCalories(item);
+    }
+
+    @Test(expected = ArithmeticException.class)
+    public void testAdditionOverflow() {
+
+        MealDraft meal = createOverflowMeal();
+
+        service.calculateMealCalories(meal);
+    }
+
+    @Test
+    public void testValidateNaN() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setProteinG(Double.NaN);
+
+        List<String> errors =
+                service.validateFoodItem(item);
+
+        assertTrue(errors.contains("蛋白質資料不合法"));
+    }
+
+    @Test
+    public void testValidateInfinity() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setFatG(Double.POSITIVE_INFINITY);
+
+        List<String> errors =
+                service.validateFoodItem(item);
+
+        assertTrue(errors.contains("脂肪資料不合法"));
+    }
+
+    @Test
+    public void testValidateMultiplicationOverflow() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setCaloriesKcal(Double.MAX_VALUE);
+        item.setConsumedUnits(2.0);
+
+        List<String> errors =
+                service.validateFoodItem(item);
+
+        assertTrue(errors.contains(
+                "食物營養數值超出計算範圍"));
+    }
+
+    @Test
+    public void testValidateAdditionOverflow() {
+
+        MealDraft meal = createOverflowMeal();
+
+        for (FoodItemDraft item : meal.getItems()) {
+            assertTrue(
+                    service.validateFoodItem(item).isEmpty());
+        }
+
+        List<String> errors =
+                service.validateMeal(meal);
+
+        assertTrue(errors.contains(
+                "餐點營養總量超出計算範圍"));
+    }
+
+    @Test
+    public void testMaximumFiniteValue() {
+
+        FoodItemDraft item = createValidFoodItem();
+        item.setCaloriesKcal(Double.MAX_VALUE);
+        item.setConsumedUnits(1.0);
+
+        double result =
+                service.calculateItemCalories(item);
+
+        assertTrue(Double.isFinite(result));
+        assertEquals(Double.MAX_VALUE, result, 0.0);
+
+        assertTrue(
+                service.validateFoodItem(item).isEmpty());
+    }
+
 }
