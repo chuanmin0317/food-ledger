@@ -17,9 +17,7 @@ import com.example.foodledger.model.database.AppDatabase;
 import com.example.foodledger.model.entity.FoodItem;
 import com.example.foodledger.model.entity.Meal;
 import com.example.foodledger.model.entity.Nutrition;
-import com.example.foodledger.model.entity.NutritionGoal;
-import com.example.foodledger.model.entity.ReminderSettings;
-import com.example.foodledger.model.entity.UserSettings;
+import com.example.foodledger.model.UserSettings;
 import com.example.foodledger.repository.RoomMealRepository;
 import com.example.foodledger.repository.RoomSettingsRepository;
 
@@ -126,22 +124,42 @@ public class RoomRepositoryTest {
 
     @Test
     public void settingsPreserveUnsetGoalsAndCanBeReplaced() {
-        RoomSettingsRepository settings = new RoomSettingsRepository(database);
-        assertFalse(settings.getSettings().getReminder().isEnabled());
-        assertNull(settings.getSettings().getGoal().getProteinG());
+
+        RoomSettingsRepository settings =
+                new RoomSettingsRepository(database);
+
+        assertFalse(settings.getSettings().isReminderEnabled());
+        assertNull(settings.getSettings().getProteinG());
 
         LocalTime reminderTime = LocalTime.of(21, 15);
-        settings.saveSettings(new UserSettings(new NutritionGoal(null, 70.0, null, null),
-                new ReminderSettings(true, reminderTime), "TWD"));
-        UserSettings saved = new RoomSettingsRepository(database).getSettings();
-        assertNull(saved.getGoal().getCaloriesKcal());
-        assertEquals(70.0, saved.getGoal().getProteinG(), 0);
-        assertTrue(saved.getReminder().isEnabled());
-        assertEquals(reminderTime, saved.getReminder().getTime());
-        assertEquals("TWD", saved.getCurrencyCode());
 
-        settings.saveSettings(UserSettings.defaults());
-        assertNull(settings.getSettings().getGoal().getProteinG());
-        assertFalse(settings.getSettings().getReminder().isEnabled());
+        settings.saveSettings(new UserSettings(
+                null,
+                70.0,
+                null,
+                null,
+                true,
+                reminderTime
+        ));
+
+        UserSettings saved =
+                new RoomSettingsRepository(database).getSettings();
+
+        assertNull(saved.getCaloriesKcal());
+        assertEquals(70.0, saved.getProteinG(), 0);
+        assertTrue(saved.isReminderEnabled());
+        assertEquals(reminderTime, saved.getReminderTime());
+
+        settings.saveSettings(new UserSettings(
+                null,
+                null,
+                null,
+                null,
+                false,
+                LocalTime.of(20, 0)
+        ));
+
+        assertNull(settings.getSettings().getProteinG());
+        assertFalse(settings.getSettings().isReminderEnabled());
     }
 }
