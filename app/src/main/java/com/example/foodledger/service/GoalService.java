@@ -10,13 +10,7 @@ public class GoalService {
     // 驗證單一營養目標是否合法
     public boolean isValidGoal(Double goal) {
 
-        if (goal == null) {
-            return true;
-        }
-
-        return !Double.isNaN(goal)
-                && !Double.isInfinite(goal)
-                && goal > 0;
+        return UserSettings.isValidGoal(goal);
     }
 
     // 判斷使用者是否有設定此項目標

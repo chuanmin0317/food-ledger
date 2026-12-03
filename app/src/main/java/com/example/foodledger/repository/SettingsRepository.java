@@ -1,6 +1,6 @@
 package com.example.foodledger.repository;
 
-import com.example.foodledger.model.entity.UserSettings;
+import com.example.foodledger.model.UserSettings;
 
 /** 同步資料存取介面。請在背景執行緒呼叫並處理儲存錯誤。 */
 public interface SettingsRepository {
