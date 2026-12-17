@@ -1,4 +1,3 @@
-
 package com.example.foodledger.ui;
 
 import android.app.AlertDialog;
