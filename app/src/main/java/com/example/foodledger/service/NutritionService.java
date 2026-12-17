@@ -3,89 +3,147 @@ package com.example.foodledger.service;
 
 import com.example.foodledger.model.FoodItemDraft;
 import com.example.foodledger.model.MealDraft;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToDoubleFunction;
 
 public class NutritionService {
 
-    // 計算單一食物的總熱量
+    // 計算單項食物熱量
     public double calculateItemCalories(FoodItemDraft item) {
-        return safeValue(item.getCaloriesKcal())
-                * safeValue(item.getConsumedUnits());
+        validateItemReference(item);
+        return safeMultiply(
+                item.getCaloriesKcal(),
+                item.getConsumedUnits());
     }
 
-    // 計算單一食物的總蛋白質
+    // 計算單項食物蛋白質
     public double calculateItemProtein(FoodItemDraft item) {
-        return safeValue(item.getProteinG())
-                * safeValue(item.getConsumedUnits());
+        validateItemReference(item);
+        return safeMultiply(
+                item.getProteinG(),
+                item.getConsumedUnits());
     }
 
-    // 計算單一食物的總脂肪
+    // 計算單項食物脂肪
     public double calculateItemFat(FoodItemDraft item) {
-        return safeValue(item.getFatG())
-                * safeValue(item.getConsumedUnits());
+        validateItemReference(item);
+        return safeMultiply(
+                item.getFatG(),
+                item.getConsumedUnits());
     }
 
-    // 計算單一食物的總碳水化合物
+    // 計算單項食物碳水化合物
     public double calculateItemCarbs(FoodItemDraft item) {
-        return safeValue(item.getCarbsG())
-                * safeValue(item.getConsumedUnits());
+        validateItemReference(item);
+        return safeMultiply(
+                item.getCarbsG(),
+                item.getConsumedUnits());
     }
 
     // 計算整餐總熱量
     public double calculateMealCalories(MealDraft meal) {
-        double total = 0;
-
-        for (FoodItemDraft item : meal.getItems()) {
-            total += calculateItemCalories(item);
-        }
-
-        return total;
+        return calculateMealTotal(
+                meal, this::calculateItemCalories);
     }
 
     // 計算整餐總蛋白質
     public double calculateMealProtein(MealDraft meal) {
-        double total = 0;
-
-        for (FoodItemDraft item : meal.getItems()) {
-            total += calculateItemProtein(item);
-        }
-
-        return total;
+        return calculateMealTotal(
+                meal, this::calculateItemProtein);
     }
 
     // 計算整餐總脂肪
     public double calculateMealFat(MealDraft meal) {
-        double total = 0;
-
-        for (FoodItemDraft item : meal.getItems()) {
-            total += calculateItemFat(item);
-        }
-
-        return total;
+        return calculateMealTotal(
+                meal, this::calculateItemFat);
     }
 
     // 計算整餐總碳水化合物
     public double calculateMealCarbs(MealDraft meal) {
-        double total = 0;
+        return calculateMealTotal(
+                meal, this::calculateItemCarbs);
+    }
+
+    // 共用餐點加總方法
+    private double calculateMealTotal(
+            MealDraft meal,
+            ToDoubleFunction<FoodItemDraft> calculator) {
+
+        if (meal == null) {
+            throw new IllegalArgumentException(
+                    "Meal must not be null");
+        }
+
+        double total = 0.0;
 
         for (FoodItemDraft item : meal.getItems()) {
-            total += calculateItemCarbs(item);
+            total = safeAdd(
+                    total,
+                    calculator.applyAsDouble(item));
         }
 
         return total;
     }
 
-    // 避免數值為 null 時發生錯誤
-    private double safeValue(Double value) {
-        return value == null ? 0.0 : value;
+    // 確認食物物件存在
+    private void validateItemReference(FoodItemDraft item) {
+        if (item == null) {
+            throw new IllegalArgumentException(
+                    "Food item must not be null");
+        }
     }
+
+    // 未輸入的數值以零計算，拒絕非法數值
+    private double safeValue(Double value) {
+
+        if (value == null) {
+            return 0.0;
+        }
+
+        if (!isValidNumber(value)) {
+            throw new IllegalArgumentException(
+                    "Invalid nutrition value");
+        }
+
+        return value;
+    }
+
+    // 安全乘法
+    private double safeMultiply(Double value, Double units) {
+
+        double result = safeValue(value) * safeValue(units);
+
+        if (!Double.isFinite(result)) {
+            throw new ArithmeticException(
+                    "Nutrition multiplication overflow");
+        }
+
+        return result;
+    }
+
+    // 安全加法
+    private double safeAdd(double first, double second) {
+
+        double result = first + second;
+
+        if (!Double.isFinite(result)) {
+            throw new ArithmeticException(
+                    "Nutrition addition overflow");
+        }
+
+        return result;
+    }
+
+    // 驗證數值是否合法
     private boolean isValidNumber(Double value) {
         return value != null
-                && !Double.isNaN(value)
-                && !Double.isInfinite(value)
+                && Double.isFinite(value)
                 && value >= 0;
     }
+
+    // 驗證單項食物資料
     public List<String> validateFoodItem(FoodItemDraft item) {
 
         List<String> errors = new ArrayList<>();
@@ -100,8 +158,7 @@ public class NutritionService {
             errors.add("請輸入食物名稱");
         }
 
-        if (item.getConsumedUnits() == null
-                || !isValidNumber(item.getConsumedUnits())
+        if (!isValidNumber(item.getConsumedUnits())
                 || item.getConsumedUnits() <= 0) {
             errors.add("食用份數必須大於零");
         }
@@ -122,8 +179,22 @@ public class NutritionService {
             errors.add("碳水化合物資料不合法");
         }
 
+        // 基本資料合法後，確認營養計算不會溢位
+        if (errors.isEmpty()) {
+            try {
+                calculateItemCalories(item);
+                calculateItemProtein(item);
+                calculateItemFat(item);
+                calculateItemCarbs(item);
+            } catch (ArithmeticException e) {
+                errors.add("食物營養數值超出計算範圍");
+            }
+        }
+
         return errors;
     }
+
+    // 驗證整筆餐點資料
     public List<String> validateMeal(MealDraft meal) {
 
         List<String> errors = new ArrayList<>();
@@ -158,6 +229,18 @@ public class NutritionService {
 
             for (String error : itemErrors) {
                 errors.add("第 " + (i + 1) + " 項食物：" + error);
+            }
+        }
+
+        // 所有資料合法後，確認整餐加總不會溢位
+        if (errors.isEmpty()) {
+            try {
+                calculateMealCalories(meal);
+                calculateMealProtein(meal);
+                calculateMealFat(meal);
+                calculateMealCarbs(meal);
+            } catch (ArithmeticException e) {
+                errors.add("餐點營養總量超出計算範圍");
             }
         }
 
