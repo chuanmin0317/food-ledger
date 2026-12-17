@@ -7,6 +7,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.util.Log;
 import android.widget.ArrayAdapter;
 import android.view.View;
@@ -18,8 +19,19 @@ import com.example.foodledger.contract.MealView;
 import com.example.foodledger.model.FoodItemDraft;
 import com.example.foodledger.model.MealDraft;
 import com.example.foodledger.model.MealType;
+import com.example.foodledger.model.database.AppDatabase;
+import com.example.foodledger.model.entity.FoodItem;
+import com.example.foodledger.model.entity.Meal;
+import com.example.foodledger.model.entity.Nutrition;
+import com.example.foodledger.repository.MealRepository;
+import com.example.foodledger.repository.RoomMealRepository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MealActivity extends AppCompatActivity implements MealView {
     private EditText nameInput, mealUnit, mealServings;
@@ -31,6 +43,8 @@ public class MealActivity extends AppCompatActivity implements MealView {
     private Button saveButton, deleteButton, addItemButton;
     private LinearLayout itemsContainer;
     private MealDraft currentDraft;
+    private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor();
+    private final String newMealId = UUID.randomUUID().toString();
     private final MealType[] mealTypes = {
             MealType.BREAKFAST,
             MealType.LUNCH,
@@ -186,14 +200,104 @@ public class MealActivity extends AppCompatActivity implements MealView {
             }
         });
 
-        saveButton.setOnClickListener(v -> {
-            try {
-                collectMealDraft(currentDraft);
+        saveButton.setOnClickListener(v -> saveCurrentMeal());
+    }
 
-            } catch (NumberFormatException e) {
+    private void saveCurrentMeal() {
+        if (isloading) {
+            return;
+        }
+
+        Meal meal;
+        try {
+            collectMealDraft(currentDraft);
+            meal = buildMealForSave();
+        } catch (NumberFormatException e) {
+            return; // 讀取欄位時已顯示格式錯誤。
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage());
+            return;
+        }
+
+        setLoading(true);
+        saveExecutor.execute(() -> {
+            try {
+                MealRepository repository = new RoomMealRepository(
+                        AppDatabase.getInstance(getApplicationContext()));
+                repository.save(meal);
+            } catch (RuntimeException e) {
+                Log.e("MealActivity", "Failed to save meal", e);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        setLoading(false);
+                        showError("餐點儲存失敗，請重試。");
+                    }
+                });
                 return;
             }
+
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(this, "餐點已儲存", Toast.LENGTH_SHORT).show();
+                    showSaved();
+                }
+            });
         });
+    }
+
+    // 暫時由畫面轉換草稿，供正式 Presenter 接手前測試 Room。
+    private Meal buildMealForSave() {
+        if (currentDraft.getType() == null) {
+            throw new IllegalArgumentException("請選擇餐別。");
+        }
+        Long cost = currentDraft.getTotalCost();
+        if (cost == null || cost < 0) {
+            throw new IllegalArgumentException("請輸入大於或等於 0 的整餐金額。");
+        }
+
+        List<FoodItemDraft> drafts = new ArrayList<>(currentDraft.getItems());
+        // 使用者也可以直接儲存最後一個尚未加入清單的品項。
+        for (EditText input : new EditText[]{nameInput, mealUnit, mealServings, kcal, protein, carbs, fat}) {
+            if (!input.getText().toString().trim().isEmpty()) {
+                drafts.add(collectFoodItemDraft());
+                break;
+            }
+        }
+        if (drafts.isEmpty()) {
+            throw new IllegalArgumentException("請至少填寫一個品項。");
+        }
+
+        List<FoodItem> items = new ArrayList<>();
+        for (FoodItemDraft draft : drafts) {
+            try {
+                Nutrition perUnit = new Nutrition(requiredNumber(draft.getCaloriesKcal()),
+                        requiredNumber(draft.getProteinG()), requiredNumber(draft.getCarbsG()),
+                        requiredNumber(draft.getFatG()));
+                items.add(new FoodItem(UUID.randomUUID().toString(), draft.getName(),
+                        draft.getUnitDescription(), requiredNumber(draft.getConsumedUnits()),
+                        perUnit, draft.getSource()));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("請確認第 " + (items.size() + 1)
+                        + " 個品項的品名、基準單位、正數份量及四項非負營養數值。", e);
+            }
+        }
+
+        String existingId = currentDraft.getExistingMealId();
+        return new Meal(existingId == null ? newMealId : existingId, currentDraft.getEatenAt(),
+                currentDraft.getType(), cost, items);
+    }
+
+    private static double requiredNumber(Double value) {
+        if (value == null) {
+            throw new IllegalArgumentException("缺少數值");
+        }
+        return value;
+    }
+
+    @Override
+    protected void onDestroy() {
+        saveExecutor.shutdown();
+        super.onDestroy();
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.example.foodledger.model;
 
 import java.time.LocalTime;
+import java.util.Currency;
 
 public class UserSettings {
     private Double caloriesKcal;
@@ -9,15 +10,36 @@ public class UserSettings {
     private Double fatG;
 
     private boolean reminderEnabled;
-    private LocalTime reminderTime = LocalTime.of(20, 0);
+    private LocalTime reminderTime;
+    private final String currencyCode;
 
-    public UserSettings(Double caloriesKcal, Double proteinG, Double carbsG, Double fatG, boolean reminderEnabled, LocalTime reminderTime) {
+    public UserSettings(Double caloriesKcal, Double proteinG, Double carbsG, Double fatG,
+                        boolean reminderEnabled, LocalTime reminderTime) {
+        this(caloriesKcal, proteinG, carbsG, fatG, reminderEnabled, reminderTime, "TWD");
+    }
+
+    public UserSettings(Double caloriesKcal, Double proteinG, Double carbsG, Double fatG,
+                        boolean reminderEnabled, LocalTime reminderTime, String currencyCode) {
         this.caloriesKcal = caloriesKcal;
         this.proteinG = proteinG;
         this.carbsG = carbsG;
         this.fatG = fatG;
         this.reminderEnabled = reminderEnabled;
         this.reminderTime = reminderTime;
+        this.currencyCode = Currency.getInstance(currencyCode).getCurrencyCode();
+    }
+
+    /** 未設定的目標可以留空，已設定的目標必須是有限正數。 */
+    public static boolean isValidGoal(Double goal) {
+        return goal == null || (Double.isFinite(goal) && goal > 0);
+    }
+
+    public static UserSettings defaults() {
+        return new UserSettings(null, null, null, null, false, LocalTime.of(20, 0));
+    }
+
+    public String getCurrencyCode() {
+        return currencyCode;
     }
 
     public Double getCaloriesKcal() {
