@@ -22,6 +22,7 @@ public class DashboardFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        ((android.widget.TextView) requireActivity().findViewById(R.id.fl_title)).setText(R.string.text_0);
         Button newMealButton = view.findViewById(R.id.fl_new_meal);
 
         newMealButton.setOnClickListener(v -> {
