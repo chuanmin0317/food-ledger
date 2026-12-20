@@ -28,10 +28,12 @@ public class HistoryFragment extends Fragment {
     private LocalDate day = LocalDate.now();
     private int request;
 
+    /** Use the meal history layout. */
     public HistoryFragment() {
         super(R.layout.history);
     }
 
+    /** Restore the selected date and connect the date picker. */
     @Override
     public void onViewCreated(@NonNull View view, Bundle state) {
         if (state != null && state.containsKey("day")) day = LocalDate.parse(state.getString("day"));
@@ -42,12 +44,14 @@ public class HistoryFragment extends Fragment {
                 }, day.getYear(), day.getMonthValue() - 1, day.getDayOfMonth()).show());
     }
 
+    /** Preserve the selected day when the fragment is recreated. */
     @Override
     public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("day", day.toString());
     }
 
+    /** Update the page title and reload the selected day's meals. */
     @Override
     public void onResume() {
         super.onResume();
@@ -55,6 +59,7 @@ public class HistoryFragment extends Fragment {
         refresh();
     }
 
+    /** Load meals and spending for the selected date, ignoring stale results. */
     private void refresh() {
         View root = requireView();
         LocalDate date = day;
@@ -98,15 +103,18 @@ public class HistoryFragment extends Fragment {
         });
     }
 
+    /** Move the selected date by the given number of days and reload it. */
     private void changeDay(int offset) {
         day = day.plusDays(offset);
         refresh();
     }
 
+    /** Format a meal cost in Taiwan dollars. */
     private String money(long amount) {
         return String.format(Locale.TAIWAN, "NT$ %,d", amount);
     }
 
+    /** Add a meal card with its items, price, and actions. */
     private void addMeal(LinearLayout rows, Meal meal) {
         String[] labels = {"早餐", "午餐", "晚餐", "點心"};
         View card = getLayoutInflater().inflate(R.layout.history_entry, rows, false);
@@ -128,12 +136,14 @@ public class HistoryFragment extends Fragment {
         rows.addView(card);
     }
 
+    /** Open the meal for editing or copy it into a new draft. */
     private void open(Meal meal, boolean copy) {
         startActivity(new Intent(requireContext(), MealActivity.class)
                 .putExtra(MealActivity.EXTRA_ID, meal.getId())
                 .putExtra(MealActivity.EXTRA_COPY, copy));
     }
 
+    /** Shut down the history executor. */
     @Override
     public void onDestroy() {
         io.shutdown();

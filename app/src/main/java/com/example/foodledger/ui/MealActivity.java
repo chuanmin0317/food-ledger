@@ -54,6 +54,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
 
     private boolean isloading = false;
 
+    /** Parse a decimal value or return null for an empty field. */
     private Double readOptionalDouble(EditText input) {
         input.setError(null);
         String text = input.getText().toString().trim();
@@ -66,6 +67,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         }
     }
 
+    /** Parse a whole-number amount or return null for an empty field. */
     private Long readOptionalLong(EditText input) {
         input.setError(null);
         String text = input.getText().toString().trim();
@@ -78,6 +80,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         }
     }
 
+    /** Read the current food and nutrient fields into a draft. */
     private FoodItemDraft collectFoodItemDraft() {
         FoodItemDraft item = new FoodItemDraft();
         item.setName(nameInput.getText().toString().trim());
@@ -90,6 +93,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
 
         return item;
     }
+    /** Update the meal draft with the selected type, date, and price. */
     private void collectMealDraft(MealDraft draft) {
         int position = mealType.getSelectedItemPosition();
         draft.setType(position <= 0 ? null : mealTypes[position - 1]);
@@ -99,6 +103,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         draft.setTotalCost(readOptionalLong(price));
     }
 
+    /** Reset the food fields for the next item. */
     private void clearFoodInputs() {
         EditText[] inputs = {
                 nameInput, mealUnit, mealServings,
@@ -112,6 +117,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         nameInput.requestFocus();
     }
 
+    /** Rebuild the item list and update the nutrition totals. */
     private void renderItems() {
         itemsContainer.removeAllViews();
         if (currentDraft.getItems().isEmpty()) {
@@ -178,6 +184,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         }
     }
 
+    /** Connect the meal editor controls to the layout. */
     private void bindViews() {
         nameInput = findViewById(R.id.fl_name);
         mealUnit = findViewById(R.id.fl_unit);
@@ -200,6 +207,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         addItemButton = findViewById(R.id.fl_add_item);
     }
 
+    /** Populate the meal type dropdown. */
     private void setupMealTypeSpinner() {
         String[] labels = {"請選擇餐別", "早餐", "午餐", "晚餐", "點心"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
@@ -211,6 +219,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         mealType.setAdapter(adapter);
     }
 
+    /** Handle date selection, item entry, and meal saving. */
     private void setupListeners() {
         mealDateButton.setOnClickListener(v -> {
             DatePickerDialog dialog = new DatePickerDialog(
@@ -246,6 +255,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
     static final String EXTRA_ID = "meal_id";
     static final String EXTRA_COPY = "copy";
 
+    /** Validate and save a snapshot that includes any unfinished item entry. */
     private void saveCurrentMeal() {
         if (isloading) return;
         MealDraft snapshot = new MealDraft(currentDraft.getExistingMealId());
@@ -270,9 +280,11 @@ public class MealActivity extends AppCompatActivity implements MealView {
     }
 
     private interface MealTask {
+        /** Perform a repository operation and return its UI callback. */
         Runnable execute(MealRepository repository);
     }
 
+    /** Run a meal operation in the background while the editor is locked. */
     private void runTask(MealTask task) {
         setLoading(true);
         saveExecutor.execute(() -> {
@@ -287,6 +299,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         });
     }
 
+    /** Restore the editor and apply the result on the UI thread. */
     private void complete(Runnable result) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
@@ -295,6 +308,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         });
     }
 
+    /** Load an existing meal for editing or copying when an ID is supplied. */
     private void openMeal() {
         String id = getIntent().getStringExtra(EXTRA_ID);
         if (id == null) return;
@@ -305,6 +319,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         });
     }
 
+    /** Ask for confirmation before deleting the saved meal. */
     private void confirmDelete() {
         String id = currentDraft.getExistingMealId();
         if (id == null || isloading) return;
@@ -317,12 +332,14 @@ public class MealActivity extends AppCompatActivity implements MealView {
                 })).show();
     }
 
+    /** Shut down the meal executor. */
     @Override
     protected void onDestroy() {
         saveExecutor.shutdown();
         super.onDestroy();
     }
 
+    /** Set up the editor and load the requested meal if present. */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -338,6 +355,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         openMeal();
     }
 
+    /** Disable editing during a database operation and update the save label. */
     public void setLoading(boolean loading) {
         isloading = loading;
         EditText[] inputs = {
@@ -362,6 +380,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         renderItems();
     }
 
+    /** Display a meal editor error. */
     public void showError(String message) {
         new AlertDialog.Builder(this)
                 .setTitle("無法完成操作")
@@ -370,6 +389,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
                 .show();
     }
 
+    /** Fill the editor from a draft and show delete only for saved meals. */
     public void showDraft(MealDraft draft) {
         currentDraft = draft;
 
@@ -398,6 +418,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         renderItems();
     }
 
+    /** Report success and close the meal editor. */
     public void showSaved() {
         setResult(RESULT_OK);
         finish();

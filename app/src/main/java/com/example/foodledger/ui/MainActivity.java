@@ -17,6 +17,7 @@ import com.example.foodledger.R;
 public class MainActivity extends AppCompatActivity {
     private Button backButton, navAdd, navGoal;
     private TextView title;
+    /** Show the dashboard on first launch and connect the navigation buttons. */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

@@ -31,6 +31,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
 
     private GoalPresenter presenter;
 
+    /** Connect the goal and reminder fields to the layout. */
     private void bindView() {
         kcalInput = findViewById(R.id.fl_goal_kcal);
         kcalEnabled = findViewById(R.id.fl_goal_kcal_enabled);
@@ -49,6 +50,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         reminderSwitch = findViewById(R.id.fl_reminder);
     }
 
+    /** Handle goal selection, reminder changes, and save requests. */
     private void setupListener() {
 
         kcalEnabled.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -116,6 +118,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         });
     }
 
+    /** Enable input only for selected goals. */
     private void setGoalInputEnabled() {
         kcalInput.setEnabled(kcalEnabled.isChecked());
         proteinInput.setEnabled(proteinEnabled.isChecked());
@@ -123,6 +126,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         fatInput.setEnabled(fatEnabled.isChecked());
     }
 
+    /** Read a selected goal or return null if it is disabled. */
     private Double readGoalInput(CheckBox enable, EditText input) {
 
         input.setError(null);
@@ -152,6 +156,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         }
     }
 
+    /** Update a goal's checkbox and input field from its saved value. */
     private void showGoalInput(
             CheckBox enable,
             EditText input,
@@ -166,6 +171,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         }
     }
 
+    /** Set up the goal form and load saved settings. */
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -185,6 +191,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         runSettingsTask(null);
     }
 
+    /** Fill in the saved goals and reminder time. */
     @Override
     public void showSettings(UserSettings settings) {
 
@@ -227,6 +234,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         setGoalInputEnabled();
     }
 
+    /** Show an error dialog for the current operation. */
     @Override
     public void showError(String message) {
         new AlertDialog.Builder(this)
@@ -236,6 +244,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
                 .show();
     }
 
+    /** Report success and close the settings screen. */
     @Override
     public void showSaved() {
         setResult(RESULT_OK);
@@ -245,6 +254,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
     private final java.util.concurrent.ExecutorService io =
             java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    /** Load settings when the argument is null, or save the supplied settings. */
     private void runSettingsTask(@Nullable UserSettings toSave) {
         saveGoals.setEnabled(false);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
@@ -266,6 +276,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         });
     }
 
+    /** Unlock the form and run the callback on the UI thread if the activity is active. */
     private void complete(Runnable callback) {
         runOnUiThread(() -> {
             if (isDestroyed() || isFinishing()) return;
@@ -275,6 +286,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         });
     }
 
+    /** Shut down the settings executor. */
     @Override
     protected void onDestroy() {
         io.shutdown();

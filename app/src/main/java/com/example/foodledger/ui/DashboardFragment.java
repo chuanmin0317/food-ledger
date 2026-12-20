@@ -35,6 +35,7 @@ public class DashboardFragment extends Fragment {
     private int request;
     private LocalDate day;
     private final Runnable checkDate = new Runnable() {
+        /** Check for a new day while the dashboard is visible. */
         @Override public void run() {
             if (!isResumed()) return;
             if (!LocalDate.now().equals(day)) refresh();
@@ -42,10 +43,12 @@ public class DashboardFragment extends Fragment {
         }
     };
 
+    /** Use the daily overview layout. */
     public DashboardFragment() {
         super(R.layout.today);
     }
 
+    /** Set the page title and connect the dashboard actions. */
     @Override
     public void onViewCreated(@NonNull View view, Bundle state) {
         ((TextView) requireActivity().findViewById(R.id.fl_title)).setText(R.string.text_0);
@@ -56,23 +59,27 @@ public class DashboardFragment extends Fragment {
         view.findViewById(R.id.dash_status).setOnClickListener(v -> refresh());
     }
 
+    /** Reload today's data and start checking for date changes. */
     @Override public void onResume() {
         super.onResume();
         refresh();
         requireView().postDelayed(checkDate, 15000);
     }
 
+    /** Stop date checks and ignore pending results. */
     @Override public void onPause() {
         requireView().removeCallbacks(checkDate);
         request++;
         super.onPause();
     }
 
+    /** Shut down the dashboard executor. */
     @Override public void onDestroy() {
         io.shutdown();
         super.onDestroy();
     }
 
+    /** Load today's meals and goals in the background and display the latest result. */
     private void refresh() {
         View root = requireView();
         Context context = requireContext().getApplicationContext();
@@ -109,14 +116,17 @@ public class DashboardFragment extends Fragment {
         });
     }
 
+    /** Set the text of a child view by ID. */
     private static void text(View view, int id, String value) {
         ((TextView) view.findViewById(id)).setText(value);
     }
 
+    /** Format a value with up to one decimal place. */
     private static String number(double value) {
         return new java.text.DecimalFormat("0.#").format(value);
     }
 
+    /** Show intake and display progress only when a target exists. */
     private void metric(View root, GoalProgress progress, int valueId, int barId, int hintId,
                         String unit, String prefix) {
         ProgressBar bar = root.findViewById(barId);
@@ -141,6 +151,7 @@ public class DashboardFragment extends Fragment {
         hint.setText(number(ratio) + "%   ·   " + difference);
     }
 
+    /** Display daily nutrition, spending, and meal cards. */
     private void render(View root, DailySummary summary, List<Meal> meals, String currency) {
         String prefix = summary.containsEstimates() ? "約 " : "";
         metric(root, summary.getCaloriesProgress(), R.id.fl_calories, R.id.fl_calories_bar,
