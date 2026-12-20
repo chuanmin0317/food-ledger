@@ -28,6 +28,13 @@ public class MainActivity extends AppCompatActivity {
                     .commit();
         }
 
+        findViewById(R.id.fl_nav_history).setOnClickListener(v ->
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.fl_content, new HistoryFragment()).commit());
+        findViewById(R.id.fl_nav_today).setOnClickListener(v ->
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.fl_content, new DashboardFragment()).commit());
+
         navAdd = findViewById(R.id.fl_nav_add);
         navAdd.setOnClickListener(v -> {
             Intent intent = new Intent(this, MealActivity.class);

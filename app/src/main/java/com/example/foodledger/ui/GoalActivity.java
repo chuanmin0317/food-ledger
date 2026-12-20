@@ -7,7 +7,8 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.Switch;
-import android.widget.Toast;
+import com.example.foodledger.model.database.AppDatabase;
+import com.example.foodledger.repository.RoomSettingsRepository;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -88,14 +89,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
                     return;
                 }
 
-                // TODO: Save settings through Presenter
-                // after SettingsRepository is available.
-
-                Toast.makeText(
-                        this,
-                        "設定驗證成功，尚未儲存",
-                        Toast.LENGTH_SHORT
-                ).show();
+                runSettingsTask(settings);
 
             } catch (NumberFormatException e) {
                 return;
@@ -188,6 +182,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
 
         timeButton.setEnabled(reminderSwitch.isChecked());
         timeButton.setText(reminderTime.toString());
+        runSettingsTask(null);
     }
 
     @Override
@@ -245,5 +240,44 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
     public void showSaved() {
         setResult(RESULT_OK);
         finish();
+    }
+
+    private final java.util.concurrent.ExecutorService io =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private void runSettingsTask(@Nullable UserSettings toSave) {
+        saveGoals.setEnabled(false);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        io.execute(() -> {
+            try {
+                RoomSettingsRepository repository = new RoomSettingsRepository(
+                        AppDatabase.getInstance(getApplicationContext()));
+                if (toSave == null) {
+                    UserSettings loaded = presenter.load(repository);
+                    complete(() -> showSettings(loaded));
+                } else {
+                    presenter.save(repository, toSave);
+                    complete(this::showSaved);
+                }
+            } catch (RuntimeException error) {
+                android.util.Log.e("GoalActivity", "Settings operation failed", error);
+                complete(() -> showError(toSave == null ? "無法讀取設定" : "設定儲存失敗，請重試"));
+            }
+        });
+    }
+
+    private void complete(Runnable callback) {
+        runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing()) return;
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            saveGoals.setEnabled(true);
+            callback.run();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdown();
+        super.onDestroy();
     }
 }

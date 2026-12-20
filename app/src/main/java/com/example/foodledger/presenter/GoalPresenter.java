@@ -1,6 +1,7 @@
 
 package com.example.foodledger.presenter;
 
+import com.example.foodledger.repository.SettingsRepository;
 import com.example.foodledger.contract.GoalView;
 import com.example.foodledger.model.UserSettings;
 import com.example.foodledger.service.GoalService;
@@ -28,5 +29,13 @@ public class GoalPresenter {
         }
 
         return true;
+    }
+
+    public UserSettings load(SettingsRepository repository) {
+        return repository.getSettings();
+    }
+
+    public void save(SettingsRepository repository, UserSettings settings) {
+        repository.saveSettings(settings);
     }
 }
