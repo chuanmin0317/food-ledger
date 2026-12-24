@@ -7,7 +7,8 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.Switch;
-import android.widget.Toast;
+import com.example.foodledger.model.database.AppDatabase;
+import com.example.foodledger.repository.RoomSettingsRepository;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -30,6 +31,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
 
     private GoalPresenter presenter;
 
+    /** Connect the goal and reminder fields to the layout. */
     private void bindView() {
         kcalInput = findViewById(R.id.fl_goal_kcal);
         kcalEnabled = findViewById(R.id.fl_goal_kcal_enabled);
@@ -48,6 +50,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         reminderSwitch = findViewById(R.id.fl_reminder);
     }
 
+    /** Handle goal selection, reminder changes, and save requests. */
     private void setupListener() {
 
         kcalEnabled.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -88,14 +91,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
                     return;
                 }
 
-                // TODO: Save settings through Presenter
-                // after SettingsRepository is available.
-
-                Toast.makeText(
-                        this,
-                        "設定驗證成功，尚未儲存",
-                        Toast.LENGTH_SHORT
-                ).show();
+                runSettingsTask(settings);
 
             } catch (NumberFormatException e) {
                 return;
@@ -122,6 +118,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         });
     }
 
+    /** Enable input only for selected goals. */
     private void setGoalInputEnabled() {
         kcalInput.setEnabled(kcalEnabled.isChecked());
         proteinInput.setEnabled(proteinEnabled.isChecked());
@@ -129,6 +126,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         fatInput.setEnabled(fatEnabled.isChecked());
     }
 
+    /** Read a selected goal or return null if it is disabled. */
     private Double readGoalInput(CheckBox enable, EditText input) {
 
         input.setError(null);
@@ -158,6 +156,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         }
     }
 
+    /** Update a goal's checkbox and input field from its saved value. */
     private void showGoalInput(
             CheckBox enable,
             EditText input,
@@ -172,6 +171,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         }
     }
 
+    /** Set up the goal form and load saved settings. */
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -188,8 +188,10 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
 
         timeButton.setEnabled(reminderSwitch.isChecked());
         timeButton.setText(reminderTime.toString());
+        runSettingsTask(null);
     }
 
+    /** Fill in the saved goals and reminder time. */
     @Override
     public void showSettings(UserSettings settings) {
 
@@ -232,6 +234,7 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
         setGoalInputEnabled();
     }
 
+    /** Show an error dialog for the current operation. */
     @Override
     public void showError(String message) {
         new AlertDialog.Builder(this)
@@ -241,9 +244,52 @@ public class GoalActivity extends AppCompatActivity implements GoalView {
                 .show();
     }
 
+    /** Report success and close the settings screen. */
     @Override
     public void showSaved() {
         setResult(RESULT_OK);
         finish();
+    }
+
+    private final java.util.concurrent.ExecutorService io =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Load settings when the argument is null, or save the supplied settings. */
+    private void runSettingsTask(@Nullable UserSettings toSave) {
+        saveGoals.setEnabled(false);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        io.execute(() -> {
+            try {
+                RoomSettingsRepository repository = new RoomSettingsRepository(
+                        AppDatabase.getInstance(getApplicationContext()));
+                if (toSave == null) {
+                    UserSettings loaded = presenter.load(repository);
+                    complete(() -> showSettings(loaded));
+                } else {
+                    presenter.save(repository, toSave);
+                    complete(this::showSaved);
+                }
+            } catch (RuntimeException error) {
+                android.util.Log.e("GoalActivity", "Settings operation failed", error);
+                complete(() -> showError(toSave == null ? "無法讀取設定" : "設定儲存失敗，請重試"));
+            }
+        });
+    }
+
+    /** Unlock the form and run the callback on the UI thread if the activity is active. */
+    private void complete(Runnable callback) {
+        runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing()) return;
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            saveGoals.setEnabled(true);
+            callback.run();
+        });
+    }
+
+    /** Shut down the settings executor. */
+    @Override
+    protected void onDestroy() {
+        io.shutdown();
+        super.onDestroy();
     }
 }

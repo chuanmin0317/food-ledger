@@ -21,7 +21,7 @@ import com.example.foodledger.model.MealDraft;
 import com.example.foodledger.model.MealType;
 import com.example.foodledger.model.database.AppDatabase;
 import com.example.foodledger.model.entity.FoodItem;
-import com.example.foodledger.model.entity.Meal;
+import com.example.foodledger.presenter.MealPresenter;
 import com.example.foodledger.model.entity.Nutrition;
 import com.example.foodledger.repository.MealRepository;
 import com.example.foodledger.repository.RoomMealRepository;
@@ -54,6 +54,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
 
     private boolean isloading = false;
 
+    /** Parse a decimal value or return null for an empty field. */
     private Double readOptionalDouble(EditText input) {
         input.setError(null);
         String text = input.getText().toString().trim();
@@ -66,6 +67,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         }
     }
 
+    /** Parse a whole-number amount or return null for an empty field. */
     private Long readOptionalLong(EditText input) {
         input.setError(null);
         String text = input.getText().toString().trim();
@@ -78,6 +80,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         }
     }
 
+    /** Read the current food and nutrient fields into a draft. */
     private FoodItemDraft collectFoodItemDraft() {
         FoodItemDraft item = new FoodItemDraft();
         item.setName(nameInput.getText().toString().trim());
@@ -90,6 +93,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
 
         return item;
     }
+    /** Update the meal draft with the selected type, date, and price. */
     private void collectMealDraft(MealDraft draft) {
         int position = mealType.getSelectedItemPosition();
         draft.setType(position <= 0 ? null : mealTypes[position - 1]);
@@ -99,6 +103,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         draft.setTotalCost(readOptionalLong(price));
     }
 
+    /** Reset the food fields for the next item. */
     private void clearFoodInputs() {
         EditText[] inputs = {
                 nameInput, mealUnit, mealServings,
@@ -112,8 +117,23 @@ public class MealActivity extends AppCompatActivity implements MealView {
         nameInput.requestFocus();
     }
 
+    /** Rebuild the item list and update the nutrition totals. */
     private void renderItems() {
         itemsContainer.removeAllViews();
+        if (currentDraft.getItems().isEmpty()) {
+            total.setText("已加入 0 個品項");
+        } else {
+            try {
+                total.setText(String.format(java.util.Locale.TAIWAN,
+                        "已加入 %.1f kcal · 蛋白質 %.1f g · 碳水 %.1f g · 脂肪 %.1f g",
+                        presenter.calculateMealCalories(currentDraft),
+                        presenter.calculateMealProtein(currentDraft),
+                        presenter.calculateMealCarbs(currentDraft),
+                        presenter.calculateMealFat(currentDraft)));
+            } catch (IllegalArgumentException invalid) {
+                total.setText("請確認品項數值");
+            }
+        }
 
         for (FoodItemDraft item : currentDraft.getItems()) {
             View itemRow = getLayoutInflater().inflate(
@@ -137,10 +157,34 @@ public class MealActivity extends AppCompatActivity implements MealView {
                 renderItems();
             });
 
+            itemRow.setEnabled(!isloading);
+            itemRow.setOnClickListener(v -> {
+                EditText quantity = new EditText(this);
+                quantity.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                        | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                quantity.setText(String.valueOf(item.getConsumedUnits()));
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("修改份量 · " + item.getName())
+                        .setView(quantity).setNegativeButton("取消", null)
+                        .setPositiveButton("套用", (dialog, which) -> {
+                            try {
+                                Double value = readOptionalDouble(quantity);
+                                if (value == null || !Double.isFinite(value) || value <= 0) {
+                                    showError("份量必須大於零");
+                                    return;
+                                }
+                                item.setConsumedUnits(value);
+                                renderItems();
+                            } catch (NumberFormatException error) {
+                                showError("請輸入有效份量");
+                            }
+                        }).show();
+            });
             itemsContainer.addView(itemRow);
         }
     }
 
+    /** Connect the meal editor controls to the layout. */
     private void bindViews() {
         nameInput = findViewById(R.id.fl_name);
         mealUnit = findViewById(R.id.fl_unit);
@@ -163,6 +207,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         addItemButton = findViewById(R.id.fl_add_item);
     }
 
+    /** Populate the meal type dropdown. */
     private void setupMealTypeSpinner() {
         String[] labels = {"請選擇餐別", "早餐", "午餐", "晚餐", "點心"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
@@ -174,6 +219,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         mealType.setAdapter(adapter);
     }
 
+    /** Handle date selection, item entry, and meal saving. */
     private void setupListeners() {
         mealDateButton.setOnClickListener(v -> {
             DatePickerDialog dialog = new DatePickerDialog(
@@ -192,6 +238,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         addItemButton.setOnClickListener(v -> {
             try {
                 FoodItemDraft item = collectFoodItemDraft();
+                if (!presenter.validateItem(item)) return;
                 currentDraft.getItems().add(item);
                 renderItems();
                 clearFoodInputs();
@@ -203,103 +250,96 @@ public class MealActivity extends AppCompatActivity implements MealView {
         saveButton.setOnClickListener(v -> saveCurrentMeal());
     }
 
+
+    private final MealPresenter presenter = new MealPresenter(this);
+    static final String EXTRA_ID = "meal_id";
+    static final String EXTRA_COPY = "copy";
+
+    /** Validate and save a snapshot that includes any unfinished item entry. */
     private void saveCurrentMeal() {
-        if (isloading) {
-            return;
-        }
-
-        Meal meal;
+        if (isloading) return;
+        MealDraft snapshot = new MealDraft(currentDraft.getExistingMealId());
+        snapshot.setEatenAt(currentDraft.getEatenAt());
+        snapshot.getItems().addAll(currentDraft.getItems());
         try {
-            collectMealDraft(currentDraft);
-            meal = buildMealForSave();
-        } catch (NumberFormatException e) {
-            return; // 讀取欄位時已顯示格式錯誤。
-        } catch (IllegalArgumentException e) {
-            showError(e.getMessage());
+            collectMealDraft(snapshot);
+            for (EditText input : new EditText[]{nameInput, mealUnit, mealServings, kcal, protein, carbs, fat}) {
+                if (!input.getText().toString().trim().isEmpty()) {
+                    snapshot.getItems().add(collectFoodItemDraft());
+                    break;
+                }
+            }
+        } catch (NumberFormatException error) {
             return;
         }
-
-        setLoading(true);
-        saveExecutor.execute(() -> {
-            try {
-                MealRepository repository = new RoomMealRepository(
-                        AppDatabase.getInstance(getApplicationContext()));
-                repository.save(meal);
-            } catch (RuntimeException e) {
-                Log.e("MealActivity", "Failed to save meal", e);
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        setLoading(false);
-                        showError("餐點儲存失敗，請重試。");
-                    }
-                });
-                return;
-            }
-
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) {
-                    Toast.makeText(this, "餐點已儲存", Toast.LENGTH_SHORT).show();
-                    showSaved();
-                }
-            });
+        if (!presenter.validateMeal(snapshot)) return;
+        runTask(repository -> {
+            presenter.save(repository, snapshot, newMealId);
+            return this::showSaved;
         });
     }
 
-    // 暫時由畫面轉換草稿，供正式 Presenter 接手前測試 Room。
-    private Meal buildMealForSave() {
-        if (currentDraft.getType() == null) {
-            throw new IllegalArgumentException("請選擇餐別。");
-        }
-        Long cost = currentDraft.getTotalCost();
-        if (cost == null || cost < 0) {
-            throw new IllegalArgumentException("請輸入大於或等於 0 的整餐金額。");
-        }
+    private interface MealTask {
+        /** Perform a repository operation and return its UI callback. */
+        Runnable execute(MealRepository repository);
+    }
 
-        List<FoodItemDraft> drafts = new ArrayList<>(currentDraft.getItems());
-        // 使用者也可以直接儲存最後一個尚未加入清單的品項。
-        for (EditText input : new EditText[]{nameInput, mealUnit, mealServings, kcal, protein, carbs, fat}) {
-            if (!input.getText().toString().trim().isEmpty()) {
-                drafts.add(collectFoodItemDraft());
-                break;
-            }
-        }
-        if (drafts.isEmpty()) {
-            throw new IllegalArgumentException("請至少填寫一個品項。");
-        }
-
-        List<FoodItem> items = new ArrayList<>();
-        for (FoodItemDraft draft : drafts) {
+    /** Run a meal operation in the background while the editor is locked. */
+    private void runTask(MealTask task) {
+        setLoading(true);
+        saveExecutor.execute(() -> {
             try {
-                Nutrition perUnit = new Nutrition(requiredNumber(draft.getCaloriesKcal()),
-                        requiredNumber(draft.getProteinG()), requiredNumber(draft.getCarbsG()),
-                        requiredNumber(draft.getFatG()));
-                items.add(new FoodItem(UUID.randomUUID().toString(), draft.getName(),
-                        draft.getUnitDescription(), requiredNumber(draft.getConsumedUnits()),
-                        perUnit, draft.getSource()));
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("請確認第 " + (items.size() + 1)
-                        + " 個品項的品名、基準單位、正數份量及四項非負營養數值。", e);
+                Runnable result = task.execute(new RoomMealRepository(
+                        AppDatabase.getInstance(getApplicationContext())));
+                complete(result);
+            } catch (RuntimeException error) {
+                android.util.Log.e("MealActivity", "Meal operation failed", error);
+                complete(() -> showError("餐點操作失敗，請重試"));
             }
-        }
-
-        String existingId = currentDraft.getExistingMealId();
-        return new Meal(existingId == null ? newMealId : existingId, currentDraft.getEatenAt(),
-                currentDraft.getType(), cost, items);
+        });
     }
 
-    private static double requiredNumber(Double value) {
-        if (value == null) {
-            throw new IllegalArgumentException("缺少數值");
-        }
-        return value;
+    /** Restore the editor and apply the result on the UI thread. */
+    private void complete(Runnable result) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            setLoading(false);
+            result.run();
+        });
     }
 
+    /** Load an existing meal for editing or copying when an ID is supplied. */
+    private void openMeal() {
+        String id = getIntent().getStringExtra(EXTRA_ID);
+        if (id == null) return;
+        boolean copy = getIntent().getBooleanExtra(EXTRA_COPY, false);
+        runTask(repository -> {
+            MealDraft draft = presenter.load(repository, id, copy);
+            return () -> showDraft(draft);
+        });
+    }
+
+    /** Ask for confirmation before deleting the saved meal. */
+    private void confirmDelete() {
+        String id = currentDraft.getExistingMealId();
+        if (id == null || isloading) return;
+        new android.app.AlertDialog.Builder(this)
+                .setMessage("確定刪除這筆餐點？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("刪除", (dialog, which) -> runTask(repository -> {
+                    presenter.delete(repository, id);
+                    return this::showSaved;
+                })).show();
+    }
+
+    /** Shut down the meal executor. */
     @Override
     protected void onDestroy() {
         saveExecutor.shutdown();
         super.onDestroy();
     }
 
+    /** Set up the editor and load the requested meal if present. */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -310,9 +350,12 @@ public class MealActivity extends AppCompatActivity implements MealView {
         setupListeners();
 
         showDraft(new MealDraft());
+        deleteButton.setOnClickListener(v -> confirmDelete());
         setLoading(false);
+        openMeal();
     }
 
+    /** Disable editing during a database operation and update the save label. */
     public void setLoading(boolean loading) {
         isloading = loading;
         EditText[] inputs = {
@@ -337,6 +380,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         renderItems();
     }
 
+    /** Display a meal editor error. */
     public void showError(String message) {
         new AlertDialog.Builder(this)
                 .setTitle("無法完成操作")
@@ -345,6 +389,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
                 .show();
     }
 
+    /** Fill the editor from a draft and show delete only for saved meals. */
     public void showDraft(MealDraft draft) {
         currentDraft = draft;
 
@@ -373,6 +418,7 @@ public class MealActivity extends AppCompatActivity implements MealView {
         renderItems();
     }
 
+    /** Report success and close the meal editor. */
     public void showSaved() {
         setResult(RESULT_OK);
         finish();

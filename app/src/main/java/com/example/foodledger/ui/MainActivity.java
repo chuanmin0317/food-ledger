@@ -17,6 +17,7 @@ import com.example.foodledger.R;
 public class MainActivity extends AppCompatActivity {
     private Button backButton, navAdd, navGoal;
     private TextView title;
+    /** Show the dashboard on first launch and connect the navigation buttons. */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -27,6 +28,13 @@ public class MainActivity extends AppCompatActivity {
                     .replace(R.id.fl_content, new DashboardFragment())
                     .commit();
         }
+
+        findViewById(R.id.fl_nav_history).setOnClickListener(v ->
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.fl_content, new HistoryFragment()).commit());
+        findViewById(R.id.fl_nav_today).setOnClickListener(v ->
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.fl_content, new DashboardFragment()).commit());
 
         navAdd = findViewById(R.id.fl_nav_add);
         navAdd.setOnClickListener(v -> {

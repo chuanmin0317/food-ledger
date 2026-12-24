@@ -1,0 +1,39 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="18dp" android:background="@drawable/history_paper" android:layout_marginBottom="14dp">
+    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/history_kind"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#774719"
+             android:textStyle="bold" android:background="@drawable/history_cream" android:paddingHorizontal="14dp" android:paddingVertical="6dp" />
+        <TextView android:id="@+id/history_time"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#60736B"
+             android:paddingStart="12dp" />
+        <TextView android:id="@+id/history_cost"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="20sp" android:textColor="#155741"
+             android:textStyle="bold" />
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#E5ECE6" android:layout_marginVertical="12dp" />
+    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:id="@+id/history_foods">
+
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#E5ECE6" android:layout_marginVertical="12dp" />
+    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/history_edit"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#155741"
+            android:text="編輯餐點" android:gravity="center" android:minHeight="48dp" android:focusable="true" android:foreground="?attr/selectableItemBackground" android:background="@drawable/history_mint" android:layout_marginEnd="6dp" />
+        <TextView android:id="@+id/history_copy"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#FFFFFF"
+            android:text="複製到今天" android:gravity="center" android:minHeight="48dp" android:focusable="true" android:foreground="?attr/selectableItemBackground" android:background="@drawable/history_hero" android:layout_marginStart="6dp" />
+    </LinearLayout>
+</LinearLayout>
